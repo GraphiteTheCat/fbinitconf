@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+
+import sys
+from pathlib import Path
+
+# Variables
+initContent = {}
+changes = {}
+colors = { 	"RESET":"\x1b[0m",
+			"RED":"\x1b[91m",
+			"GREEN":"\x1b[32m",
+			"YELLOW":"\x1b[93m"
+}
+
+def showChanges(src=changes):
+	for change in changes.keys():
+		change = src[change]
+		if change["type"] == "set": print(f"{colors["YELLOW"]}{change["from"]}\t>\t{change["to"]}{colors["RESET"]}")
+		elif change["type"] == "add": print(f"{colors["GREEN"]}+ {change["target"]}{colors["RESET"]}")
+		elif change["type"] == "remove": print(f"{colors["RED"]}- {change["target"]}{colors["RESET"]}")
+		
+	print("_______________________")
+	return
+		
+def initRead(file=Path("~/.fluxbox/init").expanduser(), dest=initContent):
+	with open(file) as f:
+		for i in f:
+			lineStripped = [part.strip() for part in i.split(":", 1)]
+			dest[lineStripped[0]] = lineStripped[1]
+	return dest
+
+def initSet(alterations, doForce=True, src=initContent):
+	if len(alterations) < 2 or len(alterations)%2 !=0: 
+		sys.stderr.write(f"{colors["RED"]}Improper ammount of arguments provided.\n{colors["RESET"]}")
+		return
+	i=0
+	while i < len(alterations):
+		if alterations[i] not in initContent.keys():
+			sys.stderr.write(f"{colors["RED"]}{alterations[i]} is not a valid option within the init.{colors["RESET"]}\n")
+			i+=2
+			continue
+		if not doForce: changes[f"s-{alterations[i]}"] = {"type": "set", "from":f"{alterations[i]}: {src[alterations[i]]}", "to":f"{alterations[i]}: \t{alterations[i+1]}"}
+		src[alterations[i]] = f"\t{alterations[i+1]}"
+		i+=2
+	if doForce: initWrite()
+	return
+	# Some function that will perform a "Are you sure?"
+	
+def initSearch(query, src=initContent):
+	queryCollection={}
+	if len(query) == 0:
+		sys.stderr.write(f"{colors["RED"]}Improper ammount of arguments provided{colors["RESET"]}\n")
+		return
+	initValues = src.keys()
+	for element in query:
+		queryCollection[element] = [match for match in src if element in match]
+	
+	#OUT
+	for result in queryCollection:
+		print(f"{colors["GREEN"]}{result}{colors["RESET"]} - ({len(queryCollection[result])} matches)\n{queryCollection[result]}")
+
+def initPrint(src=initContent):
+	for line in src:
+		print(f"{line}:{src[line]}")
+	return
+	
+def initAdd(toAdd, doForce=True, src=initContent):
+	if len(toAdd) < 2 or len(alterations)%2 !=0:
+		sys.stderr.write(f"{colors["RED"]}Improper ammount of arguments provided{colors["RESET"]}\n")
+		return
+	i=0
+	while i < len(toAdd):
+		src[toAdd[i]] = toAdd[i+1]
+		if not doForce: changes[f"a-{toAdd[i]}"] = {"type": "add", "target":f"{toAdd[i]}:\t{toAdd[i+1]}"}
+		i+=2
+	if doForce: initWrite()
+	return
+	
+def initRemove(toRem, doForce=True, src=initContent):
+	if len(toRem) == 0:
+		sys.stderr.write(f"{colors["RED"]}Improper ammount of arguments provided{colors["RESET"]}\n")
+		return
+	for cutter in toRem:
+		if cutter not in src.keys():
+			sys.stderr.write(f"{colors["RED"]}{cutter} does not appear in init. {colors["RESET"]}\n")
+			continue
+		if not doForce: changes[f"r-{cutter}"] = {"type": "remove", "target":cutter}
+		src.pop(cutter)
+	if doForce: initWrite()
+	return
+
+def initWrite(doForce=True, file=Path("~/.fluxbox/init").expanduser(), src=initContent):
+	
+	showChanges()
+	if not doForce:
+		if input(f"{colors["YELLOW"]}Are you sure? (yes/no)").lower() != "yes":
+			return
+		
+	
+	with open(file, "w") as f:
+		for line in initContent.keys():
+			f.write(f"{line}:\t{src[line]}\n")
+		print(f"{colors["GREEN"]}Write succesful!{colors["RESET"]}")
+	return
+	
+def useEnv():
+	while True:
+		envAction = input(f"{colors["YELLOW"]}(fbinitconf>){colors["RESET"]}")
+		
+		match envAction.lower():
+			case "exit":
+				break
+			case "print":
+				initPrint()
+			case "search":
+				initSearch(input("?> ").split(" "))
+			case "add":
+				initAdd(input("+> ").split(" "), False)
+			case "remove":
+				initRemove(input("-> ").split(" "), False)
+			case "set":
+				initSet(input("#> ").split(" "), False)
+			case "show":
+				showChanges()
+			case "write":
+				initWrite(False)
+			case _:
+				print(f"{colors["RED"]}{envAction} is not a valid command.{colors["RESET"]}")
+	return
+				
+
+if __name__ == "__main__":
+	initRead()
+	
+	if len(sys.argv) == 1:
+		useEnv()
+		exit()
+	
+	command = sys.argv[1].lower()
+	
+	match command:
+		case "print":
+			initPrint()
+		case "search":
+			initSearch(sys.argv[2:])
+		case "set":
+			initSet(sys.argv[2:])
+		case "add":
+			initAdd(sys.argv[2:])
+		case "remove":
+			initRemove(sys.argv[2:])
+		case _:
+			print(f"{colors["RED"]}{command} is not a valid command.{colors["RESET"]}")
+			
