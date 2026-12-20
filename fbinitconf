@@ -25,6 +25,7 @@ def showChanges(src=changes):
 def initRead(file=Path("~/.fluxbox/init").expanduser(), dest=initContent):
 	with open(file) as f:
 		for i in f:
+			if i.startswith(("#", "!")) or not i: print(f"{i} skipped")
 			lineStripped = [part.strip() for part in i.split(":", 1)]
 			dest[lineStripped[0]] = lineStripped[1]
 	return dest
@@ -40,11 +41,10 @@ def initSet(alterations, doForce=True, src=initContent):
 			i+=2
 			continue
 		if not doForce: changes[f"s-{alterations[i]}"] = {"type": "set", "from":f"{alterations[i]}: {src[alterations[i]]}", "to":f"{alterations[i]}: \t{alterations[i+1]}"}
-		src[alterations[i]] = f"\t{alterations[i+1]}"
+		src[alterations[i]] = f"{alterations[i+1]}"
 		i+=2
 	if doForce: initWrite()
 	return
-	# Some function that will perform a "Are you sure?"
 	
 def initSearch(query, src=initContent):
 	queryCollection={}
@@ -65,7 +65,7 @@ def initPrint(src=initContent):
 	return
 	
 def initAdd(toAdd, doForce=True, src=initContent):
-	if len(toAdd) < 2 or len(alterations)%2 !=0:
+	if len(toAdd) < 2 or len(toAdd)%2 !=0:
 		sys.stderr.write(f"{colors["RED"]}Improper ammount of arguments provided{colors["RESET"]}\n")
 		return
 	i=0
@@ -90,7 +90,6 @@ def initRemove(toRem, doForce=True, src=initContent):
 	return
 
 def initWrite(doForce=True, file=Path("~/.fluxbox/init").expanduser(), src=initContent):
-	
 	showChanges()
 	if not doForce:
 		if input(f"{colors["YELLOW"]}Are you sure? (yes/no)").lower() != "yes":
@@ -103,29 +102,32 @@ def initWrite(doForce=True, file=Path("~/.fluxbox/init").expanduser(), src=initC
 		print(f"{colors["GREEN"]}Write succesful!{colors["RESET"]}")
 	return
 	
+def commandJunction(command, *arguments, doEnv=False):
+	match command:
+		case "print":
+			initPrint()
+		case "search":
+			initSearch(*arguments)
+		case "add":
+			initAdd(*arguments, not doEnv)
+		case "remove":
+			initRemove(*arguments, not doEnv)
+		case "set":
+			initSet(*arguments, not doEnv)
+		case "show" if doEnv:
+			showChanges()
+		case "write" if doEnv:
+			initWrite(not doEnv)
+		case "exit" if doEnv:
+			exit()
+		case _: print(f"{colors["RED"]}{command} is not a valid command.{colors["RESET"]}")
+	return
+		
+	
 def useEnv():
 	while True:
-		envAction = input(f"{colors["YELLOW"]}(fbinitconf>){colors["RESET"]}")
-		
-		match envAction.lower():
-			case "exit":
-				break
-			case "print":
-				initPrint()
-			case "search":
-				initSearch(input("?> ").split(" "))
-			case "add":
-				initAdd(input("+> ").split(" "), False)
-			case "remove":
-				initRemove(input("-> ").split(" "), False)
-			case "set":
-				initSet(input("#> ").split(" "), False)
-			case "show":
-				showChanges()
-			case "write":
-				initWrite(False)
-			case _:
-				print(f"{colors["RED"]}{envAction} is not a valid command.{colors["RESET"]}")
+		envAction=input(f"{colors["YELLOW"]}(fbinitconf>){colors["RESET"]}").split(" ")
+		commandJunction(envAction[0], envAction[1:], doEnv=True)
 	return
 				
 
@@ -136,19 +138,4 @@ if __name__ == "__main__":
 		useEnv()
 		exit()
 	
-	command = sys.argv[1].lower()
-	
-	match command:
-		case "print":
-			initPrint()
-		case "search":
-			initSearch(sys.argv[2:])
-		case "set":
-			initSet(sys.argv[2:])
-		case "add":
-			initAdd(sys.argv[2:])
-		case "remove":
-			initRemove(sys.argv[2:])
-		case _:
-			print(f"{colors["RED"]}{command} is not a valid command.{colors["RESET"]}")
-			
+	commandJunction(sys.argv[1], sys.argv[2:])

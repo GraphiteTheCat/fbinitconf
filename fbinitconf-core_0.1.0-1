@@ -1,0 +1,46 @@
+#!/usr/bin/env python3
+
+from pathlib import Path
+
+# Variables
+initContent = {}
+		
+def read(file=Path("~/.fluxbox/init").expanduser(), dest=initContent):
+	with open(file) as f:
+		for i in f:
+			if i.startswith(("#", "!")) or not i: continue
+			lineStripped = [part.strip() for part in i.split(":", 1)]
+			dest[lineStripped[0]] = lineStripped[1]
+	return dest
+
+def set(alterations, doForce=True, src=initContent):
+	i=0
+	while i < len(alterations):
+		src[alterations[i]] = f"{alterations[i+1]}"
+		i+=2
+	return
+	
+def search(query, src=initContent):
+	return [match for match in src if query in match]
+	
+def add(toAdd, src=initContent):
+	while i < len(toAdd):
+		src[toAdd[i]] = toAdd[i+1]
+		if not doForce: changes[f"a-{toAdd[i]}"] = {"type": "add", "target":f"{toAdd[i]}:\t{toAdd[i+1]}"}
+		i+=2
+	return
+	
+def remove(toRem, src=initContent):
+	for cutter in toRem:
+		src.pop(cutter)
+	return
+
+def write(file=Path("~/.fluxbox/init").expanduser(), src=initContent):
+	with open(file, "w") as f:
+		for line in initContent.keys():
+			f.write(f"{line}:\t{src[line]}\n")
+	return
+				
+
+if __name__ == "__main__":
+	print("This script is supposed to be used as an embed.")
